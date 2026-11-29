@@ -51,6 +51,7 @@ export function createPhone(el, player, api) {
   const bottom = () => msgs.scrollTo({ top: msgs.scrollHeight, behavior: "smooth" });
 
   function syncChat(all, T) {
+    for (const n of [...msgs.querySelectorAll(".bub.tmp")]) if (all.some((t) => t.text === n.textContent)) n.remove();
     // Müşteri kendi telefonunda yazarken kutu değil, yazılan balon görünür.
     const w = all.find((t) => t.who === "them" && T < t.at), turns = all.filter((t) => t !== w);
     const keep = new Set(turns.map((t) => t.id)); keep.add("typing");
@@ -84,6 +85,7 @@ export function createPhone(el, player, api) {
 
   return {
     pin,
+    gonder(t) { const n = document.createElement("div"); n.className = "bub them tmp"; n.textContent = t; msgs.append(n); bottom(); },
     ask(on, ch, sug = []) {
       form.hidden = !on; el.classList.toggle("typing", !!on);
       if (on) {

@@ -78,10 +78,13 @@ class Mimo(RuleUnderstander):
         self._emit, self._ack, self._atla = emit, {}, int(atla or 0)
 
     async def hazirla(self, text: str, channel: str, lang: str = "tr") -> None:
-        """Müşterinin mesajı gelince giriş cümlesini önceden çeker; hata sessizdir."""
+        """Müşterinin mesajı gelince giriş cümlesini arka planda çeker; cevabı GECİKTİRMEZ."""
         if self._atla > 0:  # oynatılan kısım: cümle ekrana zaten geçti, modele gerek yok
             self._atla -= 1
             return
+        asyncio.create_task(self._indir(text, channel, lang))
+
+    async def _indir(self, text: str, channel: str, lang: str) -> None:
         try:
             from pyodide.http import pyfetch  # yalnızca tarayıcı içinde
             r = await pyfetch(
@@ -96,7 +99,7 @@ class Mimo(RuleUnderstander):
             if not c or any(ch.isdigit() for ch in c) or "?" in c:
                 raise RuntimeError("uygunsuz cumle")
             self._ack[text] = c
-        except Exception as err:  # noqa: BLE001  (kural moduna düşülür)
+        except Exception as err:  # noqa: BLE001  (kural moduna düşülür, sessizce)
             self._ack.pop(text, None)
             self._emit({"t": "model", "ok": False, "hata": str(err)[:80], "channel": channel})
 

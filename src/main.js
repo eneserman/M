@@ -148,16 +148,19 @@ async function takeOver({ replies = [], first = null, skip = 0, keep = false } =
   } catch { flash("Devralma yeniden başlatılıyor"); }
   st.human = false; st.kuyruk = []; phone.ask(false); laptop.ask(false);
 }
-/** Oynayan konuşmayı olduğu yerden sürdürür: geçmiş ekranda kalır, gerisi yazılan sözlerle eklenir. */
+/** Oynayan konuşmayı olduğu yerden sürdürür: geçmiş ekranda kalır, gerisi yazılan sözlerle eklenir.
+ *  Konuşma bitmişse ya da henüz başlamadıysa baştan devralır: düğme hiçbir zaman boşlamaz. */
 function fork() {
   const T = player.T.value, tp = player.tape.value;
   if (!tp.turns.length) { flash("Önce konuşma başlasın"); return; }
-  const keep = tp.turns.filter((t) => t.at + t.dur <= T).length;
-  takeOver({ replies: tp.pairs, first: tp.first, skip: tp.pairs.filter(([, , n]) => n < keep).length, keep: true });
-  flash("Ajan canlı çalışıyor");
+  const bitti = T >= tp.end - 200;
+  const keep = bitti ? 0 : tp.turns.filter((t) => t.at + t.dur <= T).length;
+  takeOver({ replies: tp.pairs, first: tp.first, skip: tp.pairs.filter(([, , n]) => n < keep).length, keep: !bitti });
+  flash(bitti ? "Konuşma bitti, baştan devralınıyor" : "Ajan canlı çalışıyor");
 }
 function drop() { const a = st.ask; st.ask = null; st.kuyruk = []; phone.ask(false); laptop.ask(false); a?.resolve(""); }
 function answer(t) {
+  phone.gonder(t); laptop.gonder(t); // yazılan anında balon olarak görünür
   const a = st.ask;
   if (!a) { (st.kuyruk = st.kuyruk || []).push(t); return; } // sıra gelmediyse kuyruğa girer
   st.ask = null;

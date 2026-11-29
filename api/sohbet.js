@@ -69,7 +69,7 @@ export default async function handler(req, res) {
     const r = await fetch(`${process.env.MIMO_BASE_URL || "https://api.xiaomimimo.com/v1"}/chat/completions`, {
       method: "POST",
       headers: { "Content-Type": "application/json", Authorization: `Bearer ${key}` },
-      body: JSON.stringify({ model: process.env.MIMO_MODEL || "mimo-v2.6-pro", messages: ic, max_tokens: 320, temperature: 0.4 }),
+      body: JSON.stringify({ model: process.env.MIMO_MODEL || "mimo-v2.6-flash", messages: ic, max_tokens: 200, temperature: 0.4 }),
       signal: AbortSignal.timeout(12_000),
     });
     if (!r.ok) return res.status(502).json({ error: "model", kod: r.status });

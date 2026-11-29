@@ -138,6 +138,7 @@ export function createLaptop(el, player, api) {
   }
   const TICK = `<svg class="st" viewBox="0 0 20 12"><path d="M1 6.5 4.5 10 11 2"/><path d="M8 9l1.2 1 7-8"/></svg>`;
   function syncThread(all, T, lead) {
+    for (const n of [...thread.querySelectorAll(".row.tmp")]) if (all.some((t) => t.text === n.querySelector(".bub")?.textContent)) n.remove();
     const keep = new Set(all.map((t) => t.id));
     for (const [id, n] of chat) if (!keep.has(id)) { n.remove(); chat.delete(id); }
     let added = false;
@@ -207,6 +208,13 @@ export function createLaptop(el, player, api) {
         fSug.innerHTML = sug.map((s) => `<button type="button">${esc(s)}</button>`).join("");
         fIn.focus({ preventScroll: true });
       }
+    },
+    gonder(t) {
+      const n = document.createElement("div");
+      n.className = "row them tmp";
+      n.innerHTML = `<i class="av"></i><div class="bub">${esc(t)}</div>`;
+      n.querySelector(".av").textContent = initials("");
+      thread.append(n); thread.scrollTop = thread.scrollHeight;
     },
     frame(lead, now, status) { if (view === "ticket") drawTicket(lead); else if (view === "crash") drawCrash(now); const s = q(".st"); if (s.textContent !== status) s.textContent = status; },
   };
