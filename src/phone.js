@@ -123,7 +123,7 @@ export function createPhone(el, player, api) {
         if (S.cap !== k) { S.cap = k; q(".cc").innerHTML = `<p class="${c.who}">${words.map((w) => `<span class="o">${foilText(w)}</span>`).join(" ")}</p>`; }
         q(".cc").querySelectorAll("span").forEach((s, j) => s.classList.toggle("o", j >= on));
       } else if (S.cap && (ended || !tp.turns.length)) { S.cap = ""; q(".cc").replaceChildren(); }
-      syncChat(turns.filter((t) => t.ch === "whatsapp"), T);
+      syncChat(turns, T);
       syncMail(shown.filter((t) => t.ch === "email"), lead);
       const calling = started && !ended && S.app !== "voice", think = turns.some((t) => t.who === "me" && stateAt(t, T) === "typing"), ic = "island" + (calling ? " wide" : think ? " think" : "");
       if (q(".island").className !== ic) q(".island").className = ic;
