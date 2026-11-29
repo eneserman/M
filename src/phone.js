@@ -89,6 +89,7 @@ export function createPhone(el, player, api) {
     ask(on, ch, sug = []) {
       form.hidden = !on; el.classList.toggle("typing", !!on);
       if (on) {
+        open(ch === "voice" ? "whatsapp" : ch || "whatsapp"); // yazarken sohbet görünür
         q(".sug").innerHTML = sug.map((s) => `<button type="button">${esc(s)}</button>`).join("");
         input.placeholder = { voice: "Yanıtla", whatsapp: "Mesaj", email: "E-postayı yanıtla" }[ch] || "Yanıtla";
         input.focus({ preventScroll: true }); bottom();
