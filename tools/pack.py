@@ -2,8 +2,9 @@ import importlib.util
 import pathlib
 import zipfile
 
-ROOT = pathlib.Path(__file__).resolve().parents[2]
-out = zipfile.ZipFile(ROOT / "demo/public/py/site.zip", "w", zipfile.ZIP_DEFLATED, compresslevel=9)
+# M deposu düzeni: site kökte, ajan kodu agent/ altinda.
+ROOT = pathlib.Path(__file__).resolve().parents[1]
+out = zipfile.ZipFile(ROOT / "public/py/site.zip", "w", zipfile.ZIP_DEFLATED, compresslevel=9)
 
 
 def add(base: pathlib.Path, name: str) -> None:
@@ -18,7 +19,7 @@ for mod in ("httpx", "httpcore", "anyio", "sniffio", "h11", "idna", "certifi"):
     spec = importlib.util.find_spec(mod)
     if spec:
         add(pathlib.Path(spec.origin).parent, mod)
-out.write(ROOT / "demo/py/harness.py", "harness.py")
+out.write(ROOT / "py/harness.py", "harness.py")
 for name in ("scorecard.py", "reliability.py"):
     out.write(ROOT / "agent/evals" / name, name)
 out.close()
