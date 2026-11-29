@@ -38,6 +38,16 @@ python tools/webp.py
 python tools/video.py
 ```
 
+## Bilet sekmesi
+
+Üstte Köprü bileti, altında sohbet kutusu. Satış ilerledikçe (temas → teklif → yer ayırma → onay) biletteki
+"Köprü" yazısının renkleri su gibi yükselir; boş harfler gri kalır, suyun yüzeyi dalgalıdır. Sipariş
+onaylandığında bilet yerine oturur, folyo ışığı bir kez geçer ve köprü damgası çizilir.
+
+Sohbet balonlarında satışın olasılığını artıran cümle ("Tamam, almak istiyorum." gibi) folyo renkleriyle
+vurgulanır. Yazma kutusu yoktur: "Sen konuş" ve "Devral" ajanı gerçekten çalıştırır, müşteri sözleri kayıttan
+gelir ve balonlar akmaya devam eder.
+
 ## Akış sekmesi
 
 Her şerit bir müşteridir: hepsi aynı anda işlenir, sonuç şeridin ucunda belirir (bilet satıldı, takibe alındı,
@@ -49,7 +59,8 @@ vazgeçti, temas edilmedi). Varsayılan olarak kayıtlı koşudan örnek oynar (
 
 - Tanıtım: kaydırma, dokunma, tıklama, PageDown ya da ok tuşu bir sonraki durağa kadar oynatır; geri tuşu döner. `#canli` adresi doğrudan ürüne açılır.
 - Canlı ürün: boşluk oynatır, sağ-sol ok sonraki-önceki söz.
-- "Sen konuş" müşteriyi sana verir, "Devral" oynayan konuşmayı o andan sürdürür.
+- "Sen konuş" ve "Devral" ajanı gerçekten çalıştırır. Ziyaretçi yazmaz; müşteri sözleri kayıttan gelir,
+  konuşma balonları akmaya devam eder. "Devral" o ana kadarki balonları korur, gerisini altına ekler.
 
 ## Telefonda
 

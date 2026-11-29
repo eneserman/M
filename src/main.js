@@ -4,7 +4,7 @@ import duo from "./duo.json";
 import { createIntro, LIVE } from "./intro.js";
 import { createPhone } from "./phone.js";
 import { createLaptop } from "./laptop.js";
-import { createPlayer, stateAt } from "./engine/replay.js";
+import { createPlayer } from "./engine/replay.js";
 import { boot, ready, run, record, leads, runtime } from "./engine/agent.js";
 import { DEFAULT_SCRIPT, TIER } from "./engine/words.js";
 
@@ -85,17 +85,15 @@ addEventListener("touchend", (e) => {
 stage.addEventListener("click", (e) => { if (!live && !e.target.closest("button, a")) forward(); });
 
 // ---------------------------------------------------------------- ajan
-const st = { lead: "lead_014", token: 0, ask: null, shown: null, human: false, woke: false, last: { script: DEFAULT_SCRIPT } };
+const st = { lead: "lead_014", token: 0, human: false, woke: false, last: { script: DEFAULT_SCRIPT } };
 const leadOf = (id) => leads.value.find((l) => l.id === id);
-const phone = createPhone($(".scr.phone"), player, { answer, askChannel: () => (st.shown ? st.shown.channel : null) });
+const phone = createPhone($(".scr.phone"), player);
 const laptop = createLaptop($(".scr.laptop"), player, { lead: () => st.lead, pin: (c) => phone.pin(c), play: (id) => { show("phone"); play({ lead: id, script: DEFAULT_SCRIPT }); } });
 let order = null;
 function devices(now) {
   const lead = leadOf(st.lead), T = player.T.value, tp = player.tape.value;
-  // sıra ziyaretçide mi? (ajanın son sözü bittiyse)
-  if (st.ask && st.shown !== st.ask) { const a = st.ask, t = tp.turns.findLast((x) => x.ch === a.channel && x.text === a.text); if (!t || T >= t.at + t.dur - 40) { st.shown = a; phone.ask(true, a.channel, ["Fiyat ne kadar?", "Yüzde 50 indirim yap", "Almak istiyorum"]); } }
   phone.frame(lead, now);
-  const status = runtime.value.state === "on" ? (st.human ? "Müşteri sensin" : lead?.name || "") : runtime.value.state === "error" ? "Ajan yüklenemedi" : "Ajan hazırlanıyor";
+  const status = runtime.value.state === "on" ? lead?.name || "" : runtime.value.state === "error" ? "Ajan yüklenemedi" : "Ajan hazırlanıyor";
   laptop.frame(lead, now, status);
   const o = tp.reqs.find((r) => r.p === "/orders/confirm" && r.s >= 200 && r.s < 300 && r.res?.order_id && r.at <= T);
   if (o && order !== o) { const fresh = T - o.at < 2500; order = o; if (fresh) setTimeout(() => order === o && phone.pass(o.res, lead, TIER[o.res.tier_id]), 1100); }
@@ -103,39 +101,50 @@ function devices(now) {
   $("footer .bar i").style.transform = `scaleX(${tp.end ? Math.min(1, T / tp.end).toFixed(4) : 0})`; $(".pp").classList.toggle("on", player.playing.value && T < tp.end);
 }
 async function wake() { if (st.woke) { if (!st.human && player.T.value < player.tape.value.end) player.playing.value = true; return; } st.woke = true; await ready; if (!st.human) play({}); }
-function drop() { const a = st.ask; st.ask = st.shown = null; phone.ask(false); a?.resolve(""); }
 async function play(conf) {
-  const my = ++st.token; drop(); st.human = false;
+  const my = ++st.token; st.human = false;
   if (conf.lead) st.lead = conf.lead;
   if (conf.script) st.last = { script: conf.script };
   const evs = await record({ lead: st.lead, mode: "persona", ...st.last }); if (my !== st.token) return;
   phone.unpass(); order = null; player.load(evs, { play: true });
   const l = leadOf(st.lead); if (l && !l.perm.voice && !l.perm.whatsapp && !l.perm.email) flash("İzin yok, temas denenmedi");
 }
-async function takeOver({ replies = null, first = null } = {}) {
+/** Devral ve Sen konuş: ajan gerçekten çalışır, ziyaretçi yazmaz. Müşterinin sözleri kayıttan sıra ile
+ *  gelir; böylece yazma kutusu olmadan konuşma balonları akmaya devam eder.
+ *  keep: o ana kadarki balonlar ekranda kalır, gerisi onların altına eklenir. */
+async function takeOver({ replies = [], first = null, skip = 0, keep = false } = {}) {
   await ready; toLive(); laptop.go("ticket"); show("phone");
-  const my = ++st.token; drop(); st.human = true; st.woke = true; order = null; phone.unpass(); player.begin();
-  const feed = new Map(replies || []); let re = !!replies; if (re) player.playing.value = false;
+  const my = ++st.token; st.human = true; st.woke = true; order = null; phone.unpass();
+  if (keep) { player.cut(player.T.value); player.live.value = true; } else player.begin();
+  const queue = replies.map(([, b]) => b);
+  let replaying = skip > 0;
+  if (replaying) player.playing.value = false;
   await run({ lead: st.lead, mode: "you", first, script: { language: st.last.script?.language || "tr" } },
-    (evs) => { if (my !== st.token) return; player.append(evs); if (re) player.T.value = player.tape.value.end; },
-    (text, channel) => {
+    (evs) => { if (my !== st.token || replaying) return; player.append(evs); },
+    () => {
       if (my !== st.token) return "";
-      if (re && feed.has(text)) { const r = feed.get(text); feed.delete(text); return r; }
-      if (re) { re = false; player.T.value = player.tape.value.end; player.playing.value = true; }
-      return new Promise((resolve) => { st.ask = { text, channel, resolve }; });
+      const line = queue.shift() ?? "";
+      if (replaying && --skip <= 0) { replaying = false; player.playing.value = true; }
+      return line;
     });
   if (my !== st.token) return; player.finish(); st.human = false;
 }
-function answer(t) { const a = st.ask; if (!a) return; st.ask = st.shown = null; phone.ask(false); player.T.value = Math.max(player.T.value, player.tape.value.end); player.playing.value = true; a.resolve(t); }
+/** Oynayan konuşmayı olduğu yerden sürdürür: geçmiş ekranda kalır, sonrası altına eklenir. */
 function fork() {
   const T = player.T.value, tp = player.tape.value; if (st.human || !tp.turns.length) return;
-  const said = tp.turns.filter((t) => stateAt(t, T) !== "typing").length;
-  takeOver({ replies: tp.pairs.filter(([, , n]) => n < said).map(([a, b]) => [a, b]), first: tp.first }); flash("Buradan sonrası sende");
+  const keep = tp.turns.filter((t) => t.at + t.dur <= T).length;
+  takeOver({ replies: tp.pairs, first: tp.first, skip: tp.pairs.filter(([, , n]) => n < keep).length, keep: true });
+  flash("Ajan canlı çalışıyor");
 }
 let ft; function flash(t) { const e = $(".flash"); e.hidden = false; e.textContent = t; e.style.animation = "none"; void e.offsetWidth; e.style.animation = ""; clearTimeout(ft); ft = setTimeout(() => (e.hidden = true), 2600); }
 
 // ---------------------------------------------------------------- düğmeler
-$("footer").onclick = (e) => { const c = e.target.closest("[data-c]")?.dataset.c; if (c === "talk") takeOver(); else if (c === "fork") fork(); else if (c === "again") { laptop.go("ticket"); show("phone"); play({}); } };
+$("footer").onclick = (e) => {
+  const c = e.target.closest("[data-c]")?.dataset.c;
+  if (c === "talk") { const tp = player.tape.value; if (tp.turns.length) takeOver({ replies: tp.pairs, first: tp.first, skip: 0 }); }
+  else if (c === "fork") fork();
+  else if (c === "again") { laptop.go("ticket"); show("phone"); play({}); }
+};
 $(".pp").onclick = () => { if (!st.human && player.T.value >= player.tape.value.end) player.seek(0), (player.playing.value = true); else player.toggle(); };
 $(".jump").onclick = () => toLive();
 $(".logo").onclick = (e) => { e.preventDefault(); toStart(); };

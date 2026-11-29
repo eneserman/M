@@ -75,6 +75,22 @@ export class Tape {
     } else if (["crash", "restart", "inject", "error", "wait"].includes(e.t)) { this.sys.push({ at, kind: e.t, data: e }); if (e.t !== "wait") this.marks.push({ at, kind: "sys" }); this._clock += 250; }
     else if (e.t === "done") { this.done = { at: this._clock, ...e }; this._clock += 400; }
   }
+  /** Konuşmayı bu ana kadarıyla keser; sonrası canlı olarak eklenebilir. Görünen balonlar yerinde kalır. */
+  trim(T) {
+    const ok = (a) => a <= T;
+    this.turns = this.turns.filter((t) => t.at + t.dur <= T);
+    this.reqs = this.reqs.filter((r) => ok(r.at));
+    this.ctxs = this.ctxs.filter((c) => ok(c.at));
+    this.marks = this.marks.filter((m) => ok(m.at));
+    this.patches = this.patches.filter((p) => ok(p.at));
+    this.events = this.events.filter((e) => ok(e.at));
+    this.sys = this.sys.filter((s) => ok(s.at));
+    const n = this.turns.length;
+    this.pairs = this.pairs.filter(([, , i]) => i < n);
+    this.done = null;
+    if (this.callEnd > T) this.callEnd = undefined;
+    this.end = this._clock = T;
+  }
 }
 
 /** Oynatıcı: T saatini yürütür. */
@@ -97,6 +113,8 @@ export function createPlayer() {
     stop() { cancelAnimationFrame(raf); raf = 0; },
     load(evs, { play = true, at = 0 } = {}) { const t = new Tape(); t.push(evs); live.value = false; tape.value = t; T.value = at; ver.value++; playing.value = play; },
     begin() { tape.value = new Tape(); T.value = 0; live.value = true; ver.value++; playing.value = true; },
+    /** Oynatılan konuşmayı bu ana kadarıyla keser (canlı devam için). */
+    cut(at) { tape.value.trim(Math.max(0, Math.min(at, tape.value.end))); T.value = Math.min(T.value, tape.value.end); ver.value++; },
     append(evs) { tape.value.push(evs, T.value, true); ver.value++; },
     finish() { live.value = false; },
     toggle() { if (!playing.value && T.value >= tape.value.end) T.value = 0; playing.value = !playing.value; },

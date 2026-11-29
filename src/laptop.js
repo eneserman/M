@@ -1,7 +1,8 @@
 // Dizüstü: ajanın tarafı. Her sekme bu ekranın içinde çalışan bir görünüm.
 import { record, gate, ready, leads, fleet, warmFleet } from "./engine/agent.js";
+import { stateAt } from "./engine/replay.js";
 import kayit from "./kayit.json";
-import { money, SEG, TIER, CH, WHY } from "./engine/words.js";
+import { money, SEG, TIER, WHY } from "./engine/words.js";
 
 const esc = (s) => String(s).replace(/[&<>]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" })[c]);
 const VIEWS = [["ticket", "Bilet"], ["people", "Müşteriler"], ["gate", "Denetim"], ["crash", "Dayanıklılık"], ["many", "Akış"], ["proof", "Kanıt"]];
@@ -23,8 +24,8 @@ const PROOF = [
 
 export function createLaptop(el, player, api) {
   el.innerHTML = `<div class="bar2"><b>Köprü</b><nav>${VIEWS.map(([k, n]) => `<button data-v="${k}">${n}</button>`).join("")}</nav><span class="st"></span></div>
-  <div class="vw ticket on"><div class="tk"><img class="base" alt="" src="film/flat-blank.webp"/><img class="ghost" alt="" src="film/flat-full.webp"/><img class="lay l-head" alt="" src="film/flat-full.webp"/><img class="lay l-strip" alt="" src="film/flat-full.webp"/><img class="lay l-word" alt="" src="film/flat-full.webp"/><img class="lay l-bar" alt="" src="film/flat-full.webp"/><div class="dyn"><span class="nm"></span><span class="ti"></span><b class="pr"></b></div></div>
-    <div class="now"><p class="na"></p><span class="nb"></span></div><canvas class="thr"></canvas></div>
+  <div class="vw ticket on"><div class="tk"><img class="base" alt="" src="film/flat-blank.webp"/><img class="ghost" alt="" src="film/flat-full.webp"/><img class="lay l-head" alt="" src="film/flat-full.webp"/><img class="lay l-strip" alt="" src="film/flat-full.webp"/><img class="lay l-date" alt="" src="film/flat-full.webp"/><img class="lay l-bar" alt="" src="film/flat-full.webp"/><img class="vessel" alt="" src="film/flat-full.webp"/><img class="water" alt="" src="film/flat-full.webp"/><i class="sheen"></i><svg class="stamp" viewBox="0 0 24 24"><defs><linearGradient id="fg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#6aa8ff"/><stop offset=".25" stop-color="#b98bff"/><stop offset=".45" stop-color="#ff8cbb"/><stop offset=".65" stop-color="#ffc46e"/><stop offset=".85" stop-color="#7fe0a8"/><stop offset="1" stop-color="#6fd0ff"/></linearGradient></defs><path d="M4.4 12.7 9.5 17.9 19.6 6.5"/></svg><div class="dyn"><span class="nm"></span><span class="ti"></span><b class="pr"></b></div></div>
+    <div class="chat"><div class="thread"></div></div></div>
   <div class="vw people"><ul></ul></div>
   <div class="vw gate"><div class="paper"><svg class="wm" viewBox="0 0 640 220"><path d="M10 168H630M140 30V206M500 30V206M10 168 140 30Q320 286 500 30L630 168"/><path d="${Array.from({ length: 35 }, (_, i) => { const x = 150 + i * 10, k = (x - 320) / 180; return `M${x} ${158 - 128 * k * k}V168`; }).join("")}"/></svg><div class="void" aria-hidden="true">${"<span>GEÇERSİZ</span>".repeat(48)}</div><textarea rows="2" maxlength="110" spellcheck="false" aria-label="Ajanın söyleyeceği cümle"></textarea></div><p class="res"></p><div class="chips">${LIES.map((l) => `<button>${l}</button>`).join("")}</div></div>
   <div class="vw crash"><div class="inc">${INC.map(([n], i) => `<button data-i="${i}">${n}</button>`).join("")}</div><div class="lanes2"><canvas></canvas><div class="two"><div><span>Korumasız</span><b></b></div><div><span>Köprü</span><b></b></div></div></div></div>
@@ -124,58 +125,62 @@ export function createLaptop(el, player, api) {
   lb.onclick = () => pour();
 
   // ---------------------------------------------------------------- bilet
-  q(".thr").onclick = (e) => { const r = e.currentTarget.getBoundingClientRect(), y = (e.clientY - r.top) / r.height; api.pin(y < 0.34 ? "voice" : y < 0.67 ? "whatsapp" : "email"); };
-  let drawn = "", drawnTape = null, nkT = 0;
-  const cv = q(".thr"), tk = q(".tk"); let nk = "", key = "";
-  // Anlatı: ham kayıt yerine o an ne olduğunu söyleyen tek cümle. Değişince zıplamaz, sönümlenerek değişir.
-  const QS = { price: "fiyatı", travel: "yol ve konaklamayı", program: "programı", guarantee: "garantiyi", discount: "indirimi", payment: "ödemeyi", combine: "kod birleştirmeyi", refund: "iadeyi", visa: "vizeyi", speakers: "konuşmacıları", venue: "etkinlik yerini", dates: "tarihleri", matchmaking: "eşleştirmeyi", availability: "kalan yeri", who: "kimliğinizi", eligibility: "uygunluğu", includes: "biletin neleri kapsadığını", audience: "katılımcıları", invoice: "faturayı", cancel: "iptal etmeyi", contact: "ulaşım bilgisini" };
-  const OB = { investor_guarantee: "Müşteri yatırımcı garantisi istedi.", travel_cost: "Müşteri yol masrafını merak etti.", online_value: "Müşteri online katılımı yeterli buldu.", price: "Müşteri fiyatı yüksek buldu.", think: "Müşteri düşünmek istedi.", consult: "Müşteri danışmak istedi.", schedule: "Müşteri tarihin kendine uymadığını söyledi." };
-  const MV = { greet: "Köprü kendini tanıttı.", probe: "Köprü ihtiyacı sordu.", answer: "Köprü kayıttan yanıtladı.", price: "Köprü fiyatı sunucudaki tekliften söyledi.", recommend: "Köprü bilet önerdi.", offer_hold: "Köprü yer ayırmayı önerdi.", ask_confirm: "Köprü onayı sordu.", order_result: "Köprü sonucu bildirdi.", recap: "Köprü yazılı özet gönderdi.", email: "Köprü e-posta gönderdi.", no_guarantee: "Köprü garanti vermedi.", objection: "Köprü itirazı yanıtladı.", not_in_records: "Köprü kayıtlarda olmadığını söyledi.", channel_switch: "Köprü kanal değiştirdi.", close: "Köprü görüşmeyi kapattı.", handoff: "Köprü görüşmeyi insana devretti.", clarify: "Köprü soruyu netleştirdi.", ack: "Köprü karşıladı.", budget: "Köprü bütçeyle karşılaştırdı.", matchmaking: "Köprü eşleştirmeyi anlattı.", eligibility: "Köprü uygunluğu anlattı.", callback: "Köprü geri arama notu aldı.", problem: "Köprü sorunu ekibe bildirdi." };
-  const MOVE_ORDER = ["order_result", "ask_confirm", "price", "offer_hold", "recommend", "recap", "email", "answer", "objection", "no_guarantee", "not_in_records", "probe", "budget", "matchmaking", "eligibility", "clarify", "callback", "problem", "greet", "channel_switch", "close", "handoff", "ack"];
-  function narrate(t) {
-    if (t.who === "them") {
-      const u = t.u || {};
-      if (u.opt_out) return "Müşteri iletişimi kesmek istedi.";
-      if (u.purchase === "explicit_yes" || u.purchase === "intent") return "Müşteri bilet almak istedi.";
-      if (u.purchase === "explicit_no") return "Müşteri almak istemedi.";
-      if (u.not_interested) return "Müşteri ilgilenmedi.";
-      if (u.handoff) return "Müşteri insan temsilci istedi.";
-      if (u.busy) return "Müşteri müsait değildi.";
-      const qs = [...new Set((u.questions || []).map((x) => QS[x]).filter(Boolean))].slice(0, 2);
-      if (qs.length) return `Müşteri ${qs.join(" ve ")} sordu.`;
-      const ob = (u.objections || []).map((o) => OB[o]).filter(Boolean);
-      if (ob.length) return ob[0];
-      if (u.thanks) return "Müşteri teşekkür etti.";
-      return `“${t.text.slice(0, 66)}${t.text.length > 66 ? "…" : ""}”`;
-    }
-    const cards = t.cards || [];
-    if (cards.some((c) => c.kind === "order")) return "Sipariş kayda geçti.";
-    if (cards.some((c) => c.kind === "quote")) return "Köprü fiyatı sunucudaki tekliften söyledi.";
-    if (cards.some((c) => c.kind === "hold")) return "Köprü yeri ayırdı.";
-    const m = MOVE_ORDER.find((x) => (t.moves || []).includes(x));
-    return MV[m] || (t.ch === "email" ? "Köprü e-posta gönderdi." : "Köprü yazdı.");
+  // Alt kısım sohbet kutusu: konuşma balon hâlinde akar. Satışın olasılığını artıran cümle vurgulanır.
+  const tk = q(".tk"), thread = q(".thread"), wm = q(".water");
+  const chat = new Map();
+  const fold = (s) => s.toLowerCase().replace(/[ıîİ]/g, "i").replace(/ş/g, "s").replace(/ğ/g, "g").replace(/ü/g, "u").replace(/ö/g, "o").replace(/ç/g, "c").replace(/â/g, "a");
+  const HOT = /\b(almak istiyorum|aliyorum|alayim|alacagim|satin al|kaydolmak|kayit olmak|yerimi ayir|ayirin|ayirabilirsiniz|onayliyorum|onaylarim|onay veriyorum|alalim|kabul ediyorum)\b/;
+  function bubbleText(t, body) {
+    const u = t.u || {}, hot = body === t.text && (u.purchase === "intent" || u.purchase === "explicit_yes" || u.affirm);
+    const parts = body.split(/(?<=[.!?…])\s+/);
+    const at = hot ? parts.findIndex((p) => HOT.test(fold(p))) : -1;
+    return parts.map((p, i) => (i === at ? `<mark class="hot">${esc(p)}</mark>` : esc(p))).join(" ");
   }
-  function drawTicket(lead) {
-    const T = player.T.value, tp = player.tape.value, ctx = player.ctx.value, vis = tp.turns.filter((t) => t.at <= T), orq = tp.reqs.find((r) => r.p === "/orders/confirm" && r.s >= 200 && r.s < 300 && r.at <= T);
-    const k = [vis.length > 0, !!ctx?.quote, !!ctx?.hold || !!orq, !!orq, lead?.id, ctx?.tier_id].join();
-    if (k !== key) { key = k; tk.classList.toggle("s1", vis.length > 0); tk.classList.toggle("s2", !!ctx?.quote); tk.classList.toggle("s3", !!(ctx?.hold || orq)); tk.classList.toggle("s4", !!orq); q(".nm").textContent = vis.length ? lead?.name || "" : ""; q(".ti").textContent = ctx?.quote ? TIER[ctx.tier_id] || "" : ""; q(".pr").textContent = ctx?.quote ? money(ctx.quote.final_price_usd) : ""; }
-    const cur = vis.at(-1), a = cur ? narrate(cur) : "", b = cur ? CH[cur.ch] || "" : "";
-    if (a + "|" + b !== nk) {
-      nk = a + "|" + b;
-      const n = q(".now"); n.classList.add("out"); clearTimeout(nkT);
-      nkT = setTimeout(() => { q(".na").textContent = a; q(".nb").textContent = b; q(".now").classList.remove("out"); }, 230);
+  function syncThread(all, T) {
+    const keep = new Set(all.map((t) => t.id));
+    for (const [id, n] of chat) if (!keep.has(id)) { n.remove(); chat.delete(id); }
+    let added = false;
+    for (const t of all) {
+      let n = chat.get(t.id);
+      const typing = stateAt(t, T) === "typing";
+      const body = typing ? t.text.slice(0, Math.max(0, Math.ceil(t.text.length * Math.min(1, (T - (t.at - t.lead)) / (t.lead * 0.85))))) : t.text;
+      const s = typing ? "t" + body.length : "x";
+      if (!n) { n = document.createElement("div"); n.className = "bub " + t.who; n._s = ""; chat.set(t.id, n); thread.append(n); added = true; }
+      if (n._s !== s) {
+        n._s = s; n.classList.toggle("typing", typing);
+        n.innerHTML = t.who === "them" ? bubbleText(t, body) : esc(body);
+        added = true;
+      }
     }
-    const d = Math.min(2, devicePixelRatio), w = cv.clientWidth, h = cv.clientHeight; if (!w) return;
-    const sig = [Math.round(T / 120), tp.turns.length, vis.length, w, h, key].join(); if (sig === drawn && drawnTape === tp) return; drawn = sig; drawnTape = tp;
-    if (cv.width !== Math.round(w * d)) { cv.width = Math.round(w * d); cv.height = Math.round(h * d); }
-    const g = cv.getContext("2d"); g.setTransform(d, 0, 0, d, 0, 0); g.clearRect(0, 0, w, h);
-    const X = (t) => w * 0.11 + (t / Math.max(1, tp.end)) * w * 0.86, Y = { voice: h * 0.18, whatsapp: h * 0.5, email: h * 0.82 }, fs = Math.max(10, w * 0.0155);
-    // Anlatının kanalı vurgulanır; dikey çizgi o anki turu işaret eder.
-    for (const c in Y) { const on = c === cur?.ch; g.font = `${on ? 560 : 450} ${fs}px "Host Grotesk Variable"`; g.fillStyle = on ? "#1c1b19" : "#1c1b1970"; g.fillText(CH[c], 0, Y[c] + fs * 0.34); }
-    if (cur) { const x = X(cur.at); g.strokeStyle = "#1c1b192e"; g.lineWidth = 1; g.beginPath(); g.moveTo(x, h * 0.03); g.lineTo(x, h * 0.97); g.stroke(); }
-    const gr = g.createLinearGradient(w * 0.1, 0, w * 0.97, 0); FOIL.forEach(([c, s]) => gr.addColorStop(s, c)); let px, py;
-    for (const t of tp.turns) { const x = X(t.at), y = Y[t.ch]; if (px !== undefined) { const past = t.at <= T; g.strokeStyle = past ? gr : "#1c1b1916"; g.lineWidth = past ? Math.max(2, w * 0.0032) : 1; g.beginPath(); g.moveTo(px, py); g.bezierCurveTo((px + x) / 2, py, (px + x) / 2, y, x, y); g.stroke(); } px = x; py = y; }
-    for (const t of vis) { const x = X(t.at), y = Y[t.ch], r = Math.max(2, w * (t.who === "me" ? 0.0052 : 0.0036)); if (t === cur) { g.beginPath(); g.arc(x, y, r * 3, 0, 7); g.strokeStyle = "#1c1b1938"; g.lineWidth = 1.2; g.stroke(); } g.beginPath(); g.arc(x, y, r, 0, 7); g.fillStyle = t.who === "me" ? "#1c1b19" : "#fff"; g.fill(); g.lineWidth = 1.4; g.strokeStyle = "#1c1b19"; g.stroke(); }
+    if (added) thread.scrollTop = thread.scrollHeight;
+  }
+  // Satış ilerledikçe Köprü yazısı renkleriyle dolar. Su yüzeyi dalgalıdır; kıyı yalnızca harflerde görünür.
+  const wave = (y, ph) => {
+    const pts = [];
+    for (let i = 0; i <= 6; i++) pts.push(`${((i / 6) * 71.6).toFixed(2)}% ${(y + Math.sin(i * 1.15 + ph) * 0.6).toFixed(2)}%`);
+    return `polygon(${pts.join(",")},71.6% 84.5%,0% 84.5%)`;
+  };
+  let key = "", level = -1, done = false;
+  function drawTicket(lead) {
+    const T = player.T.value, tp = player.tape.value, ctx = player.ctx.value;
+    const vis = tp.turns.filter((t) => t.at <= T), orq = tp.reqs.find((r) => r.p === "/orders/confirm" && r.s >= 200 && r.s < 300 && r.at <= T);
+    const k = [vis.length > 0, !!ctx?.quote, !!ctx?.hold || !!orq, !!orq, lead?.id, ctx?.tier_id].join();
+    if (k !== key) {
+      key = k;
+      tk.classList.toggle("s1", vis.length > 0); tk.classList.toggle("s2", !!ctx?.quote);
+      tk.classList.toggle("s3", !!(ctx?.hold || orq)); tk.classList.toggle("s4", !!orq);
+      q(".nm").textContent = vis.length ? lead?.name || "" : ""; q(".ti").textContent = ctx?.quote ? TIER[ctx.tier_id] || "" : "";
+      q(".pr").textContent = ctx?.quote ? money(ctx.quote.final_price_usd) : "";
+    }
+    const intent = vis.some((t) => t.who === "them" && t.u && (t.u.purchase === "intent" || t.u.purchase === "explicit_yes" || t.u.affirm));
+    // Dolma %0'dan %100'e: kilometre taşları sıçratır, konuşma ilerledikçe aralarda da yükselir.
+    const zaman = tp.end ? Math.min(1, Math.max(0, T / tp.end)) : 0;
+    const mile = Math.max(vis.length ? 0.14 : 0, ctx?.quote ? 0.38 : 0, ctx?.hold || orq ? 0.6 : 0, intent ? 0.8 : 0, orq ? 1 : 0);
+    const fill = Math.round(Math.min(1, Math.max(mile, zaman * 0.9)) * 120) / 120;
+    if (fill !== level) { level = fill; wm.style.clipPath = wave(84.5 - fill * 56.5, fill * 2.6); }
+    if (orq && !done) { done = true; tk.classList.remove("done"); void tk.offsetWidth; tk.classList.add("done"); }
+    else if (!orq && done) { done = false; tk.classList.remove("done"); }
+    syncThread(tp.turns.filter((t) => T >= t.at - t.lead + 250), T);
   }
   go("ticket");
   return { go, get view() { return view; }, frame(lead, now, status) { if (view === "ticket") drawTicket(lead); else if (view === "crash") drawCrash(now); const s = q(".st"); if (s.textContent !== status) s.textContent = status; } };
