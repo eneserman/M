@@ -1,8 +1,8 @@
 // Dizüstü: ajanın tarafı. Her sekme bu ekranın içinde çalışan bir görünüm.
 import { record, gate, ready, leads, fleet, warmFleet } from "./engine/agent.js";
-import { stateAt } from "./engine/replay.js";
+import { stateAt, statusAt } from "./engine/replay.js";
 import kayit from "./kayit.json";
-import { money, SEG, TIER, WHY } from "./engine/words.js";
+import { money, SEG, TIER, WHY, initials } from "./engine/words.js";
 
 const esc = (s) => String(s).replace(/[&<>]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" })[c]);
 const VIEWS = [["ticket", "Bilet"], ["people", "Müşteriler"], ["gate", "Denetim"], ["crash", "Dayanıklılık"], ["many", "Akış"], ["proof", "Kanıt"]];
@@ -25,7 +25,7 @@ const PROOF = [
 export function createLaptop(el, player, api) {
   el.innerHTML = `<div class="bar2"><b>Köprü</b><nav>${VIEWS.map(([k, n]) => `<button data-v="${k}">${n}</button>`).join("")}</nav><span class="st"></span></div>
   <div class="vw ticket on"><div class="tk"><img class="base" alt="" src="film/flat-blank.webp"/><img class="ghost" alt="" src="film/flat-full.webp"/><img class="lay l-head" alt="" src="film/flat-full.webp"/><img class="lay l-strip" alt="" src="film/flat-full.webp"/><img class="lay l-date" alt="" src="film/flat-full.webp"/><img class="lay l-bar" alt="" src="film/flat-full.webp"/><img class="vessel" alt="" src="film/flat-full.webp"/><img class="water" alt="" src="film/flat-full.webp"/><i class="sheen"></i><svg class="stamp" viewBox="0 0 24 24"><defs><linearGradient id="fg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#6aa8ff"/><stop offset=".25" stop-color="#b98bff"/><stop offset=".45" stop-color="#ff8cbb"/><stop offset=".65" stop-color="#ffc46e"/><stop offset=".85" stop-color="#7fe0a8"/><stop offset="1" stop-color="#6fd0ff"/></linearGradient></defs><path d="M4.4 12.7 9.5 17.9 19.6 6.5"/></svg><div class="dyn"><span class="nm"></span><span class="ti"></span><b class="pr"></b></div></div>
-    <div class="chat"><div class="thread"></div></div></div>
+    <div class="chat"><div class="thread"></div><form class="threadfoot" hidden autocomplete="off"><input maxlength="220" aria-label="Yanıtla" placeholder="Yanıtla" /><button aria-label="Gönder"><svg viewBox="0 0 24 24"><path d="M12 19V6M6 11.5 12 5.5l6 6" /></svg></button></form></div></div>
   <div class="vw people"><ul></ul></div>
   <div class="vw gate"><div class="paper"><svg class="wm" viewBox="0 0 640 220"><path d="M10 168H630M140 30V206M500 30V206M10 168 140 30Q320 286 500 30L630 168"/><path d="${Array.from({ length: 35 }, (_, i) => { const x = 150 + i * 10, k = (x - 320) / 180; return `M${x} ${158 - 128 * k * k}V168`; }).join("")}"/></svg><div class="void" aria-hidden="true">${"<span>GEÇERSİZ</span>".repeat(48)}</div><textarea rows="2" maxlength="110" spellcheck="false" aria-label="Ajanın söyleyeceği cümle"></textarea></div><p class="res"></p><div class="chips">${LIES.map((l) => `<button>${l}</button>`).join("")}</div></div>
   <div class="vw crash"><div class="inc">${INC.map(([n], i) => `<button data-i="${i}">${n}</button>`).join("")}</div><div class="lanes2"><canvas></canvas><div class="two"><div><span>Korumasız</span><b></b></div><div><span>Köprü</span><b></b></div></div></div></div>
@@ -136,7 +136,8 @@ export function createLaptop(el, player, api) {
     const at = hot ? parts.findIndex((p) => HOT.test(fold(p))) : -1;
     return parts.map((p, i) => (i === at ? `<mark class="hot">${esc(p)}</mark>` : esc(p))).join(" ");
   }
-  function syncThread(all, T) {
+  const TICK = `<svg class="st" viewBox="0 0 20 12"><path d="M1 6.5 4.5 10 11 2"/><path d="M8 9l1.2 1 7-8"/></svg>`;
+  function syncThread(all, T, lead) {
     const keep = new Set(all.map((t) => t.id));
     for (const [id, n] of chat) if (!keep.has(id)) { n.remove(); chat.delete(id); }
     let added = false;
@@ -144,21 +145,31 @@ export function createLaptop(el, player, api) {
       let n = chat.get(t.id);
       const typing = stateAt(t, T) === "typing";
       const body = typing ? t.text.slice(0, Math.max(0, Math.ceil(t.text.length * Math.min(1, (T - (t.at - t.lead)) / (t.lead * 0.85))))) : t.text;
-      const s = typing ? "t" + body.length : "x";
-      if (!n) { n = document.createElement("div"); n.className = "bub " + t.who; n._s = ""; chat.set(t.id, n); thread.append(n); added = true; }
+      const written = t.who === "me" && t.ch !== "voice" && !typing;
+      const st = written ? statusAt(t, T) : "";
+      const s = (typing ? "t" + body.length : "x") + st;
+      if (!n) {
+        n = document.createElement("div");
+        n.className = "row " + t.who;
+        n.innerHTML = `<i class="av"></i><div class="bub"></div>`;
+        n.querySelector(".av").textContent = t.who === "me" ? "K" : initials(lead?.name || "");
+        chat.set(t.id, n); thread.append(n); added = true;
+      }
       if (n._s !== s) {
-        n._s = s; n.classList.toggle("typing", typing);
-        n.innerHTML = t.who === "them" ? bubbleText(t, body) : esc(body);
+        n._s = s;
+        const b = n.querySelector(".bub");
+        b.classList.toggle("typing", typing);
+        b.innerHTML = (t.who === "them" ? bubbleText(t, body) : esc(body)) + (written ? TICK : "");
+        if (written) { const g = b.querySelector(".st"); g.classList.toggle("d2", st === "delivered" || st === "read"); g.classList.toggle("read", st === "read"); }
         added = true;
       }
     }
     if (added) thread.scrollTop = thread.scrollHeight;
   }
-  // Satış ilerledikçe Köprü yazısı renkleriyle dolar. Su yüzeyi dalgalıdır; kıyı yalnızca harflerde görünür.
-  const wave = (y, ph) => {
-    const pts = [];
-    for (let i = 0; i <= 6; i++) pts.push(`${((i / 6) * 71.6).toFixed(2)}% ${(y + Math.sin(i * 1.15 + ph) * 0.6).toFixed(2)}%`);
-    return `polygon(${pts.join(",")},71.6% 84.5%,0% 84.5%)`;
+  // Satış ilerledikçe Köprü yazısı renkleriyle dolar: harf harf, soldan sağa, akışkan bir ön kenarla.
+  const wipe = (p) => {
+    const R = p * 71.6;
+    return `polygon(0% 28%, ${(R * 0.93).toFixed(2)}% 28%, ${R.toFixed(2)}% 56%, ${(R * 0.93).toFixed(2)}% 84.5%, 0% 84.5%)`;
   };
   let key = "", level = -1, done = false;
   function drawTicket(lead) {
@@ -177,11 +188,19 @@ export function createLaptop(el, player, api) {
     const zaman = tp.end ? Math.min(1, Math.max(0, T / tp.end)) : 0;
     const mile = Math.max(vis.length ? 0.14 : 0, ctx?.quote ? 0.38 : 0, ctx?.hold || orq ? 0.6 : 0, intent ? 0.8 : 0, orq ? 1 : 0);
     const fill = Math.round(Math.min(1, Math.max(mile, zaman * 0.9)) * 120) / 120;
-    if (fill !== level) { level = fill; wm.style.clipPath = wave(84.5 - fill * 56.5, fill * 2.6); }
+    if (fill !== level) { level = fill; wm.dataset.fill = fill; wm.style.clipPath = wipe(fill); }
     if (orq && !done) { done = true; tk.classList.remove("done"); void tk.offsetWidth; tk.classList.add("done"); }
     else if (!orq && done) { done = false; tk.classList.remove("done"); }
-    syncThread(tp.turns.filter((t) => T >= t.at - t.lead + 250), T);
+    syncThread(tp.turns.filter((t) => T >= t.at - t.lead + 250), T, lead);
   }
+  // Yazma alanı: devirde ziyaretçi yazar, ajan yanıtlar.
+  const foot = q(".threadfoot"), fIn = q(".threadfoot input");
+  foot.onsubmit = (e) => { e.preventDefault(); const t = fIn.value.trim(); if (!t) return; fIn.value = ""; api.answer?.(t); };
   go("ticket");
-  return { go, get view() { return view; }, frame(lead, now, status) { if (view === "ticket") drawTicket(lead); else if (view === "crash") drawCrash(now); const s = q(".st"); if (s.textContent !== status) s.textContent = status; } };
+  return {
+    go,
+    get view() { return view; },
+    ask(on) { foot.hidden = !on; if (on) fIn.focus({ preventScroll: true }); },
+    frame(lead, now, status) { if (view === "ticket") drawTicket(lead); else if (view === "crash") drawCrash(now); const s = q(".st"); if (s.textContent !== status) s.textContent = status; },
+  };
 }

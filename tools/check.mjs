@@ -59,25 +59,36 @@ await K("K.player.speed.value=2.5"); await p.waitForFunction(() => K.player.T.va
 const L = await K("LOG"); ok("tam konuşmada ekran gidip gelmez", L.apps.length <= 3 && L.y === 0, L.apps.join(">"));
 ok("sohbet kutusu, dalga yok", await K(`!!document.querySelector(".chat .thread") && !document.querySelector(".thr") && !document.querySelector(".now")`));
 ok("sohbet balonları akıyor", await K(`document.querySelectorAll(".thread .bub").length>=4`), await K(`document.querySelectorAll(".thread .bub").length`));
-ok("satışı yaklaştıran cümle vurgulu", await K(`document.querySelector(".thread .bub.them mark.hot")!==null`), await K(`document.querySelector(".thread .bub.them mark.hot")?.textContent || ""`));
-const su = await K(`document.querySelector(".water").style.clipPath`);
+ok("avatar ve tik var", await K(`document.querySelectorAll(".thread .av").length>4 && document.querySelectorAll(".thread .st").length>0`));
+ok("satışı yaklaştıran cümle vurgulu", await K(`document.querySelector(".thread .row.them .bub mark.hot")!==null`), await K(`document.querySelector(".thread .row.them .bub mark.hot")?.textContent || ""`));
 ok("bilet tamamlandı", await K(`document.querySelector(".tk").classList.contains("done") && document.querySelector(".stamp")!==null`));
-ok("köprü yazısı su gibi doldu", /polygon/.test(su) && parseFloat(su.match(/-?[\d.]+%/g)[1]) < 80, su);
+ok("köprü yazısı %100 doldu", await K(`document.querySelector(".water").dataset.fill === "1"`), await K(`"%" + Math.round((+document.querySelector(".water").dataset.fill || 0) * 100)`));
+ok("yazma alanı devir dışında gizli", await K(`document.querySelector("form.type").hidden && document.querySelector(".threadfoot").hidden`));
 await p.screenshot({ path: `shots/${tag}5.png` });
 await K("K.player.speed.value=1"); await click('[data-c="again"]'); await K("LOG.apps.length=0"); await sleep(3500);
 const t = await K("K.player.tape.value.turns.map(t=>t.ch[0]+(t.who==='me'?'K ':'S ')+t.text.replace(/\\s+/g,' ').slice(0,70))");
-ok("yazma kutusu yok", await K(`document.querySelector('form.type')===null && document.querySelector('.comp')===null`), await K(`document.querySelectorAll('.thread .bub.typing, .msgs .bub.typing').length + " yazan balon"`));
-const balon1 = await K("document.querySelectorAll('.thread .bub').length");
-await click('[data-c="talk"]'); await sleep(9000);
-const balon2 = await K("document.querySelectorAll('.thread .bub').length");
-ok("Sen konuş, siparişe kadar", (await K("K.player.tape.value.reqs.some(r=>r.p==='/orders/confirm'&&r.s<300)")) && balon2 > balon1, `balon ${balon1} -> ${balon2}`);
+await click('[data-c="talk"]');
+ok("Sen konuş: yazma alanı açıldı", !!(await p.waitForFunction(() => !document.querySelector("form.type").hidden, { timeout: 20000 }).catch(() => null)));
+let n = 0;
+for (const s of ["Merhaba", "Fiyat ne kadar?", "Teşekkürler"]) {
+  const q = await p.waitForFunction(() => !document.querySelector("form.type").hidden, { timeout: 25000 }).catch(() => null);
+  if (!q) break;
+  await sleep(400); await p.type("form.type input", s); await p.keyboard.press("Enter"); n++; await sleep(2500);
+}
+ok("yazılan mesaj yanıt buldu", n >= 2 && (await K("K.player.tape.value.turns.length")) > 2, `${n} mesaj yazıldı`);
 console.log("  " + t.join("\n  ")); console.log("  ekranlar", (await K("LOG.apps")).join(">"));
 await p.screenshot({ path: `shots/${tag}6.png` });
 await click('[data-c="again"]'); await sleep(4000); await K("K.player.T.value=K.player.tape.value.end*.5"); await sleep(300);
-const oncesi = await K("document.querySelectorAll('.thread .bub').length");
-await click('[data-c="fork"]'); await sleep(8000);
-const sonrasi = await K("document.querySelectorAll('.thread .bub').length");
-ok("Devral: balonlar altına eklendi", sonrasi > oncesi, `${oncesi} -> ${sonrasi}`);
+const oncesi = await K("document.querySelectorAll('.thread .row').length");
+await click('[data-c="fork"]');
+ok("Devral: yazma alanı açılır", !!(await p.waitForFunction(() => !document.querySelector("form.type").hidden, { timeout: 45000 }).catch(() => null)));
+for (const s of ["Almak istiyorum", "Evet onaylıyorum"]) {
+  const q = await p.waitForFunction(() => !document.querySelector("form.type").hidden, { timeout: 45000 }).catch(() => null);
+  if (!q) break;
+  await sleep(400); await p.type("form.type input", s); await p.keyboard.press("Enter"); await sleep(3000);
+}
+const sonrasi = await K("document.querySelectorAll('.thread .row').length");
+ok("Devral: geçmiş yerinde, yenileri eklenir", sonrasi > oncesi, `${oncesi} -> ${sonrasi}`);
 if (mob) { await click(".views .home"); await sleep(2500); ok("Köprü düğmesi filme döner", await K("!K.live && K.intro.at===0")); }
 // Her pencere oranında iki cihaz tam görünür: üstten kesilmez, alt çubuğun altında kalmaz.
 if (!mob) {

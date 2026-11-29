@@ -69,6 +69,46 @@ class Poisoned(RuleUnderstander):
         return u
 
 
+class Mimo(RuleUnderstander):
+    """Model destekli anlayıcı: karşılama cümlesini YALNIZCA sunucu fonksiyonundan (/api/sohbet) alır.
+    Anahtar tarayıcıda bulunmaz. Model yanıt vermezse kural tabanlı kalır; hiçbir şey uydurulmaz."""
+
+    def __init__(self, emit, atla: int = 0):
+        super().__init__()
+        self._emit, self._ack, self._atla = emit, {}, int(atla or 0)
+
+    async def hazirla(self, text: str, channel: str, lang: str = "tr") -> None:
+        """Müşterinin mesajı gelince giriş cümlesini önceden çeker; hata sessizdir."""
+        if self._atla > 0:  # oynatılan kısım: cümle ekrana zaten geçti, modele gerek yok
+            self._atla -= 1
+            return
+        try:
+            from pyodide.http import pyfetch  # yalnızca tarayıcı içinde
+            r = await pyfetch(
+                "/api/sohbet",
+                method="POST",
+                headers={"Content-Type": "application/json"},
+                body=json.dumps({"mesaj": text, "dil": lang}),
+            )
+            if r.status != 200:
+                raise RuntimeError(f"http {r.status}")
+            c = json.loads(await r.string()).get("cumle") or ""
+            if not c or any(ch.isdigit() for ch in c) or "?" in c:
+                raise RuntimeError("uygunsuz cumle")
+            self._ack[text] = c
+        except Exception as err:  # noqa: BLE001  (kural moduna düşülür)
+            self._ack.pop(text, None)
+            self._emit({"t": "model", "ok": False, "hata": str(err)[:80], "channel": channel})
+
+    def understand(self, text, *, channel, pending, default_lang):
+        u = super().understand(text, channel=channel, pending=pending, default_lang=default_lang)
+        c = self._ack.pop(text, None)
+        if c:
+            u.ack = c
+            self._emit({"t": "model", "ack": c, "channel": channel})
+        return u
+
+
 _CTX = ("segment", "goal", "budget_usd", "language", "tier_id", "quantity", "crm_stage", "objections", "quote", "hold",
         "order", "preferred_channel", "not_interested", "suppressed", "handoff", "permissions", "approved_quote")
 
@@ -225,6 +265,8 @@ async def run(cfg_json: str, emit_js, ask_js) -> None:
                 if mid not in before and m["direction"] == "inbound":
                     emit({"t": "inbound", "channel": m["channel"], "text": m["text"], "id": mid,
                           "thread": m.get("thread_id"), "reply_to": m.get("in_reply_to")})
+                    if und is not None:
+                        await und.hazirla(m["text"], m["channel"], script.get("language") or "tr")
             for e in fake.events[ev_before:]:
                 emit({"t": "event", "type": e["event_type"], "seq": e.get("sequence"), "id": e.get("event_id")})
             if pace:
@@ -233,6 +275,8 @@ async def run(cfg_json: str, emit_js, ask_js) -> None:
             nxt = resp.json().get("next") or {}
             if nxt.get("text"):
                 emit({"t": "inbound", "channel": "voice", "text": nxt["text"], "first": path == "/simulations/start"})
+                if und is not None:
+                    await und.hazirla(nxt["text"], "voice", script.get("language") or "tr")
         if crash and request.method == crash["method"] and path == crash["path"]:
             seen["crash"] += 1
             if seen["crash"] == crash.get("nth", 1):
@@ -245,11 +289,13 @@ async def run(cfg_json: str, emit_js, ask_js) -> None:
 
     store = TracingStore(emit)
     clients = []
+    und = None
 
     def new_agent():
+        nonlocal und
         client = SandboxClient(Settings(), transport=httpx.MockTransport(handler), sleep=sleep)
         clients.append(client)
-        und = Poisoned(cfg["poison"], emit) if cfg.get("poison") else None
+        und = Poisoned(cfg["poison"], emit) if cfg.get("poison") else Mimo(emit, cfg.get("skip")) if cfg.get("mimo") else None
         return Agent(client, store, Settings(mode="targeted"), understander=und)
 
     capped = False

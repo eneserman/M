@@ -8,18 +8,20 @@ export const foilText = (s) => esc(s).replace(/\$\d+(?:[.,]\d+)?/g, (m) => `<i c
 const pad = (n) => String(n).padStart(2, "0");
 const TICK = '<svg viewBox="0 0 20 12"><path d="M1 6.5 4.5 10 11 2"/><path d="M8 9l1.2 1L16 2"/></svg>';
 
-export function createPhone(el, player) {
+export function createPhone(el, player, api) {
   el.innerHTML = `<div class="app call on"><div class="who"><b>Köprü</b><span></span></div><canvas></canvas><div class="cc"></div></div>
   <div class="app chat"><div class="hd"><em>K</em><b>Köprü</b></div><div class="msgs"></div></div>
   <div class="app mail"><div class="hd"><b>Gelen kutusu</b></div><div class="list"></div></div>
   <div class="wallet"><div class="pass"><img alt="" src="film/flat-full.webp" /><div><b></b><span></span></div></div></div>
   <div class="sheet"><i></i><div></div></div>
   <div class="banner"><em></em><div><b></b><span></span></div></div>
+  <form class="type" hidden autocomplete="off"><div class="r"><input maxlength="220" aria-label="Yanıtla" placeholder="Yanıtla" /><button aria-label="Gönder"><svg viewBox="0 0 24 24"><path d="M12 19V6M6 11.5 12 5.5l6 6" /></svg></button></div></form>
   <div class="island"><i></i><span></span></div><div class="clock">9:41</div><div class="homebar"></div>`;
-  const q = (s) => el.querySelector(s), foil = createFoil(q(".call canvas")), msgs = q(".msgs"), list = q(".mail .list");
+  const q = (s) => el.querySelector(s), foil = createFoil(q(".call canvas")), msgs = q(".msgs"), list = q(".mail .list"), form = q(".type"), input = q(".type input");
   const S = { app: "voice", since: 0, lead: null, cap: "", wt: 0, bt: 0, tape: null, pin: "", pinT: 0, hold: 0, mail: -1 };
   const chat = new Map(), mail = new Map();
 
+  form.onsubmit = (e) => { e.preventDefault(); const t = input.value.trim(); if (!t) return; input.value = ""; api.answer?.(t); };
   q(".sheet").onclick = () => q(".sheet").classList.remove("on");
   q(".wallet").onclick = () => q(".wallet").classList.remove("on");
   el.addEventListener("click", (e) => { const b = e.target.closest("[data-turn]"); if (b) proof(+b.dataset.turn); });
@@ -81,6 +83,13 @@ export function createPhone(el, player) {
 
   return {
     pin,
+    ask(on, ch) {
+      form.hidden = !on; el.classList.toggle("typing", !!on);
+      if (on) {
+        input.placeholder = { voice: "Yanıtla", whatsapp: "Mesaj", email: "E-postayı yanıtla" }[ch] || "Yanıtla";
+        input.focus({ preventScroll: true }); bottom();
+      }
+    },
     pass(order, lead, tier) { clearTimeout(S.wt); q(".pass b").textContent = money(order.amount_usd); q(".pass span").textContent = `${tier}, ${lead?.name || ""}`; q(".wallet").classList.add("on"); S.wt = setTimeout(() => q(".wallet").classList.remove("on"), 4200); },
     unpass() { clearTimeout(S.wt); q(".wallet").classList.remove("on"); },
     frame(lead, now) {
@@ -89,11 +98,11 @@ export function createPhone(el, player) {
       const turns = tp.turns.filter((t) => T >= t.at - t.lead + 250), shown = turns.filter((t) => T >= t.at), lastCh = shown.at(-1)?.ch || "voice";
       // Ekran kanallar arasında gidip gelmez: mesajlaşma açıldıysa orada kalır, posta bildirim olarak düşer,
       // posta kutusu ancak konuşma bitince (ya da dokununca) açılır.
-      const ended0 = tp.done && T >= tp.end - 60 && !player.live.value, has = (c) => shown.some((t) => t.ch === c);
+      const asked = api.askChannel?.() || null, ended0 = tp.done && T >= tp.end - 60 && !player.live.value, has = (c) => shown.some((t) => t.ch === c);
       const natural = lastCh === "email" && S.app === "email" ? "email" : lastCh === "voice" ? "voice" : has("whatsapp") ? (ended0 && has("email") && now > S.hold ? "email" : "whatsapp") : "email";
-      const want = now < S.pinT ? S.pin : natural;
+      const want = asked || (now < S.pinT ? S.pin : natural);
       if (!ended0) S.hold = now + 2600;
-      if (want !== S.app && (now < S.pinT || now - S.since > 1500)) open(want, now);
+      if (want !== S.app && (asked || now < S.pinT || now - S.since > 1500)) open(want, now);
       const nm = shown.findLast((t) => t.ch === "email" && t.who === "me"), nid = nm ? nm.id : -1;
       if (nid !== S.mail) { if (nid > S.mail && T - nm.at < 900 && S.app !== "email") notify(nm); S.mail = nid; }
       // arama
