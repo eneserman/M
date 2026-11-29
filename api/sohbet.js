@@ -47,7 +47,7 @@ export default async function handler(req, res) {
   const ip = (req.headers["x-forwarded-for"] || req.socket?.remoteAddress || "?").toString().slice(0, 64);
   if (!izin(ip)) return res.status(429).json({ error: "limit" });
 
-  const key = process.env.MIMO_API_KEY;
+  const key = process.env.API_KEY || process.env.MIMO_API_KEY;
   if (!key) return res.status(503).json({ error: "no-key" });
 
   const ham = typeof req.body === "string" ? req.body : JSON.stringify(req.body ?? {});

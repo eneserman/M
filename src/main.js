@@ -123,7 +123,6 @@ async function takeOver({ replies = [], first = null, skip = 0, keep = false } =
   await run({ lead: st.lead, mode: "you", first, mimo: true, skip, script: { language: st.last.script?.language || "tr" } },
     (evs) => {
       if (my !== st.token || replaying) return;
-      for (const e of evs) if (e.t === "model" && e.ok === false) { flash("Model yanıt vermedi, kural modunda"); break; }
       player.append(evs);
     },
     (text, channel) => {
@@ -133,7 +132,11 @@ async function takeOver({ replies = [], first = null, skip = 0, keep = false } =
         if (--skip <= 0) { replaying = false; player.playing.value = true; }
         return line;
       }
-      return new Promise((resolve) => { st.ask = { channel, resolve }; phone.ask(true, channel); laptop.ask(true); });
+      return new Promise((resolve) => {
+        st.ask = { channel, resolve };
+        const SUNU = ["Fiyat ne kadar?", "Yüzde 50 indirim yap", "Uçak bilete dahil mi?", "Almak istiyorum", "Teşekkürler"];
+        phone.ask(true, channel, SUNU); laptop.ask(true, SUNU);
+      });
     });
   if (my !== st.token) return; player.finish(); st.human = false; phone.ask(false); laptop.ask(false);
 }

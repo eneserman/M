@@ -25,7 +25,7 @@ const PROOF = [
 export function createLaptop(el, player, api) {
   el.innerHTML = `<div class="bar2"><b>Köprü</b><nav>${VIEWS.map(([k, n]) => `<button data-v="${k}">${n}</button>`).join("")}</nav><span class="st"></span></div>
   <div class="vw ticket on"><div class="tk"><img class="base" alt="" src="film/flat-blank.webp"/><img class="ghost" alt="" src="film/flat-full.webp"/><img class="lay l-head" alt="" src="film/flat-full.webp"/><img class="lay l-strip" alt="" src="film/flat-full.webp"/><img class="lay l-date" alt="" src="film/flat-full.webp"/><img class="lay l-bar" alt="" src="film/flat-full.webp"/><img class="vessel" alt="" src="film/flat-full.webp"/><img class="water" alt="" src="film/flat-full.webp"/><i class="sheen"></i><svg class="stamp" viewBox="0 0 24 24"><defs><linearGradient id="fg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#6aa8ff"/><stop offset=".25" stop-color="#b98bff"/><stop offset=".45" stop-color="#ff8cbb"/><stop offset=".65" stop-color="#ffc46e"/><stop offset=".85" stop-color="#7fe0a8"/><stop offset="1" stop-color="#6fd0ff"/></linearGradient></defs><path d="M4.4 12.7 9.5 17.9 19.6 6.5"/></svg><div class="dyn"><span class="nm"></span><span class="ti"></span><b class="pr"></b></div></div>
-    <div class="chat"><div class="thread"></div><form class="threadfoot" hidden autocomplete="off"><input maxlength="220" aria-label="Yanıtla" placeholder="Yanıtla" /><button aria-label="Gönder"><svg viewBox="0 0 24 24"><path d="M12 19V6M6 11.5 12 5.5l6 6" /></svg></button></form></div></div>
+    <div class="chat"><div class="thread"></div><form class="threadfoot" hidden autocomplete="off"><div class="sug"></div><div class="r"><input maxlength="220" aria-label="Yanıtla" placeholder="Yanıtla" /><button aria-label="Gönder"><svg viewBox="0 0 24 24"><path d="M12 19V6M6 11.5 12 5.5l6 6" /></svg></button></div></form></div></div>
   <div class="vw people"><ul></ul></div>
   <div class="vw gate"><div class="paper"><svg class="wm" viewBox="0 0 640 220"><path d="M10 168H630M140 30V206M500 30V206M10 168 140 30Q320 286 500 30L630 168"/><path d="${Array.from({ length: 35 }, (_, i) => { const x = 150 + i * 10, k = (x - 320) / 180; return `M${x} ${158 - 128 * k * k}V168`; }).join("")}"/></svg><div class="void" aria-hidden="true">${"<span>GEÇERSİZ</span>".repeat(48)}</div><textarea rows="2" maxlength="110" spellcheck="false" aria-label="Ajanın söyleyeceği cümle"></textarea></div><p class="res"></p><div class="chips">${LIES.map((l) => `<button>${l}</button>`).join("")}</div></div>
   <div class="vw crash"><div class="inc">${INC.map(([n], i) => `<button data-i="${i}">${n}</button>`).join("")}</div><div class="lanes2"><canvas></canvas><div class="two"><div><span>Korumasız</span><b></b></div><div><span>Köprü</span><b></b></div></div></div></div>
@@ -193,14 +193,21 @@ export function createLaptop(el, player, api) {
     else if (!orq && done) { done = false; tk.classList.remove("done"); }
     syncThread(tp.turns.filter((t) => T >= t.at - t.lead + 250), T, lead);
   }
-  // Yazma alanı: devirde ziyaretçi yazar, ajan yanıtlar.
-  const foot = q(".threadfoot"), fIn = q(".threadfoot input");
+  // Yazma alanı: devirde ziyaretçi yazar, ajan yanıtlar. Üstte hazır örnek cümleler durur.
+  const foot = q(".threadfoot"), fIn = q(".threadfoot input"), fSug = q(".threadfoot .sug");
   foot.onsubmit = (e) => { e.preventDefault(); const t = fIn.value.trim(); if (!t) return; fIn.value = ""; api.answer?.(t); };
+  fSug.onclick = (e) => { const b = e.target.closest("button"); if (b) api.answer?.(b.textContent); };
   go("ticket");
   return {
     go,
     get view() { return view; },
-    ask(on) { foot.hidden = !on; if (on) fIn.focus({ preventScroll: true }); },
+    ask(on, sug = []) {
+      foot.hidden = !on;
+      if (on) {
+        fSug.innerHTML = sug.map((s) => `<button type="button">${esc(s)}</button>`).join("");
+        fIn.focus({ preventScroll: true });
+      }
+    },
     frame(lead, now, status) { if (view === "ticket") drawTicket(lead); else if (view === "crash") drawCrash(now); const s = q(".st"); if (s.textContent !== status) s.textContent = status; },
   };
 }
