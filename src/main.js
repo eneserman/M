@@ -133,11 +133,11 @@ async function takeOver({ replies = [], first = null, skip = 0, keep = false } =
       (text, channel) => {
         if (my !== st.token) return "";
         if (replaying) {
-          const line = queue.shift() ?? "";
-          if (--skip <= 0) { replaying = false; player.playing.value = true; }
-          return line;
+          const line = queue.shift();
+          if (line === undefined) { replaying = false; player.playing.value = true; } // sıra bitti: artık ziyaretçi
+          else { if (--skip <= 0) { replaying = false; player.playing.value = true; } return line; }
         }
-        if (st.bekleyen) { const b = st.bekleyen; st.bekleyen = null; return b; }
+        if (st.kuyruk && st.kuyruk.length) { const b = st.kuyruk.shift(); return b; }
         return new Promise((resolve) => {
           st.ask = { channel, resolve };
           phone.ask(true, channel, SUNU); laptop.ask(true, SUNU);
@@ -146,7 +146,7 @@ async function takeOver({ replies = [], first = null, skip = 0, keep = false } =
     if (my !== st.token) return;
     player.finish();
   } catch { flash("Devralma yeniden başlatılıyor"); }
-  st.human = false; st.bekleyen = null; phone.ask(false); laptop.ask(false);
+  st.human = false; st.kuyruk = []; phone.ask(false); laptop.ask(false);
 }
 /** Oynayan konuşmayı olduğu yerden sürdürür: geçmiş ekranda kalır, gerisi yazılan sözlerle eklenir. */
 function fork() {
@@ -156,11 +156,11 @@ function fork() {
   takeOver({ replies: tp.pairs, first: tp.first, skip: tp.pairs.filter(([, , n]) => n < keep).length, keep: true });
   flash("Ajan canlı çalışıyor");
 }
-function drop() { const a = st.ask; st.ask = null; st.bekleyen = null; phone.ask(false); laptop.ask(false); a?.resolve(""); }
+function drop() { const a = st.ask; st.ask = null; st.kuyruk = []; phone.ask(false); laptop.ask(false); a?.resolve(""); }
 function answer(t) {
   const a = st.ask;
-  if (!a) { st.bekleyen = t; return; } // sıra henüz gelmediyse yanıt bekletilir
-  st.ask = null; phone.ask(false); laptop.ask(false);
+  if (!a) { (st.kuyruk = st.kuyruk || []).push(t); return; } // sıra gelmediyse kuyruğa girer
+  st.ask = null;
   player.T.value = Math.max(player.T.value, player.tape.value.end); player.playing.value = true;
   a.resolve(t);
 }
