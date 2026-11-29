@@ -122,6 +122,9 @@ async function takeOver({ replies = [], first = null, skip = 0, keep = false } =
     const queue = replies.map(([, b]) => b);
     let replaying = skip > 0;
     if (replaying) player.playing.value = false;
+    // Yazı kutusu hemen açılır: ajan geçmişi toparlarken de yazılabilir, yanıt sıraya girer.
+    const SUNU = ["Fiyat ne kadar?", "Yüzde 50 indirim yap", "Uçak bilete dahil mi?", "Almak istiyorum", "Teşekkürler"];
+    phone.ask(true, null, SUNU); laptop.ask(true, SUNU);
     await run({ lead: st.lead, mode: "you", first, mimo: true, skip, script: { language: st.last.script?.language || "tr" } },
       (evs) => {
         if (my !== st.token || replaying) return;
@@ -134,16 +137,16 @@ async function takeOver({ replies = [], first = null, skip = 0, keep = false } =
           if (--skip <= 0) { replaying = false; player.playing.value = true; }
           return line;
         }
+        if (st.bekleyen) { const b = st.bekleyen; st.bekleyen = null; return b; }
         return new Promise((resolve) => {
           st.ask = { channel, resolve };
-          const SUNU = ["Fiyat ne kadar?", "Yüzde 50 indirim yap", "Uçak bilete dahil mi?", "Almak istiyorum", "Teşekkürler"];
           phone.ask(true, channel, SUNU); laptop.ask(true, SUNU);
         });
       });
     if (my !== st.token) return;
     player.finish();
   } catch { flash("Devralma yeniden başlatılıyor"); }
-  st.human = false; phone.ask(false); laptop.ask(false);
+  st.human = false; st.bekleyen = null; phone.ask(false); laptop.ask(false);
 }
 /** Oynayan konuşmayı olduğu yerden sürdürür: geçmiş ekranda kalır, gerisi yazılan sözlerle eklenir. */
 function fork() {
@@ -153,9 +156,10 @@ function fork() {
   takeOver({ replies: tp.pairs, first: tp.first, skip: tp.pairs.filter(([, , n]) => n < keep).length, keep: true });
   flash("Ajan canlı çalışıyor");
 }
-function drop() { const a = st.ask; st.ask = null; phone.ask(false); laptop.ask(false); a?.resolve(""); }
+function drop() { const a = st.ask; st.ask = null; st.bekleyen = null; phone.ask(false); laptop.ask(false); a?.resolve(""); }
 function answer(t) {
-  const a = st.ask; if (!a) return;
+  const a = st.ask;
+  if (!a) { st.bekleyen = t; return; } // sıra henüz gelmediyse yanıt bekletilir
   st.ask = null; phone.ask(false); laptop.ask(false);
   player.T.value = Math.max(player.T.value, player.tape.value.end); player.playing.value = true;
   a.resolve(t);
