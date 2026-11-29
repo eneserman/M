@@ -105,9 +105,10 @@ export function createPhone(el, player, api) {
       // posta kutusu ancak konuşma bitince (ya da dokununca) açılır.
       const asked = api.askChannel?.() || null, ended0 = tp.done && T >= tp.end - 60 && !player.live.value, has = (c) => shown.some((t) => t.ch === c);
       const natural = lastCh === "email" && S.app === "email" ? "email" : lastCh === "voice" ? "voice" : has("whatsapp") ? (ended0 && has("email") && now > S.hold ? "email" : "whatsapp") : "email";
-      const want = asked || (now < S.pinT ? S.pin : natural);
+      const yaziyor = el.classList.contains("typing");
+      const want = yaziyor ? "whatsapp" : (asked || (now < S.pinT ? S.pin : natural));
       if (!ended0) S.hold = now + 2600;
-      if (want !== S.app && (asked || now < S.pinT || now - S.since > 1500)) open(want, now);
+      if (!yaziyor && want !== S.app && (asked || now < S.pinT || now - S.since > 1500)) open(want, now);
       const nm = shown.findLast((t) => t.ch === "email" && t.who === "me"), nid = nm ? nm.id : -1;
       if (nid !== S.mail) { if (nid > S.mail && T - nm.at < 900 && S.app !== "email") notify(nm); S.mail = nid; }
       // arama
