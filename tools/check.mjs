@@ -24,7 +24,7 @@ const vis = (s) => p.evaluate((s) => { const e = document.querySelector(s); if (
 const click = async (s) => { if (!(await vis(s))) { ok("tıklanabilir " + s, false); await p.evaluate((s) => document.querySelector(s)?.click(), s); } else { const h = await p.$(s); if (mob) await h.tap(); else await h.click(); } await sleep(700); };
 await click(".jump"); await sleep(1500);
 ok("Canlı ürün düğmesi", await K("K.live"));
-await sleep(4000); ok("konuşma kendiliğinden başlar", await K("K.player.tape.value.turns.length>0 && K.player.playing.value"));
+ok("konuşma kendiliğinden başlar", !!(await p.waitForFunction(() => K.player.tape.value.turns.length > 0 && K.player.playing.value, { timeout: 60000, polling: 300 }).catch(() => null)));
 await click(".pp"); const t0 = await K("K.player.T.value"); await sleep(900); ok("duraklat", (await K("K.player.T.value")) === t0); await click(".pp"); await sleep(600); ok("oynat", (await K("K.player.T.value")) > t0);
 const bb = await (await p.$("footer .bar")).boundingBox(); await p.mouse.click(bb.x + bb.width * 0.9, bb.y + bb.height / 2); await sleep(1500); ok("çubukla sarma", await K("K.player.T.value / K.player.tape.value.end > 0.88"));
 await p.screenshot({ path: `shots/${tag}1.png` });

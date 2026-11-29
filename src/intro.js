@@ -17,17 +17,23 @@ export function createIntro(stage, { onstop, onleave, onload }) {
     stills = STOPS.map((_, i) => { const m = new Image(); m.src = `video/${k}-${i}.jpg`; return m; });
     show(Math.min(at, LIVE - 1));
     const mine = k;
-    fetch(`video/${k}.mp4`).then(async (r) => {
+    const url = `video/${k}.mp4`;
+    v.onloadeddata = () => { ready = true; v.currentTime = time(Math.min(at, LIVE - 1)); onload(1); if (goal !== at) run(); };
+    v.onerror = () => { failed = true; ready = false; moving = false; onload(1); if (goal > at) jump(goal); };
+    // Önce akışla başlar: videonun tamamının inmesini beklemez, ilk kare hemen gelir.
+    v.src = url; v.load();
+    // Arka planda tamamlanınca takılmasız arama için takas edilir.
+    fetch(url).then(async (r) => {
       if (!r.ok) throw new Error(r.status);
       const total = +r.headers.get("content-length") || 0, parts = []; let got = 0;
       for (const rd = r.body.getReader(); ;) { const { done, value } = await rd.read(); if (done) break; parts.push(value); got += value.length; if (total) onload(Math.min(0.98, got / total)); }
       return URL.createObjectURL(new Blob(parts, { type: "video/mp4" }));
-    }).catch(() => `video/${k}.mp4`).then((src) => {
+    }).then((blob) => {
       if (mine !== kind) return;
-      v.onloadeddata = () => { ready = true; v.currentTime = time(Math.min(at, LIVE - 1)); onload(1); if (goal !== at) run(); };
-      v.onerror = () => { failed = true; ready = false; moving = false; onload(1); if (goal > at) jump(goal); };
-      v.src = src; v.load();
-    });
+      const t = v.currentTime, oynuyor = !v.paused;
+      v.src = blob; v.load(); v.currentTime = t;
+      if (oynuyor) v.play().catch(() => {});
+    }).catch(() => {});
   }
   function show(i) { still.src = stills[i].src; still.classList.add("on"); }
   /** Durağa vardığında: video durur, keskin durak resmi üstüne gelir. */

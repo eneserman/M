@@ -28,9 +28,10 @@ const intro = createIntro(stage, {
   onstop: (i) => { line(i); $(".cue").classList.toggle("on", i === 0); },
   onleave: () => { line(-1); $(".cue").classList.remove("on"); },
   // Ajan, video indikten sonra yüklenir: açılışta ikisi bant genişliği ve işlemci için yarışmasın.
-  onload: (p) => { $(".ld i").style.transform = `scaleX(${p})`; if (p >= 1) { $(".ld").classList.add("off"); setTimeout(wakeAgent, 200); } },
+  // Ajan (Pyodide, ~16 MB) videoyla yarışmasın: video hazır olunca ya da ürüne gidilince yüklenir.
+  onload: (p) => { $(".ld i").style.transform = `scaleX(${p})`; if (p >= 1) { $(".ld").classList.add("off"); setTimeout(wakeAgent, 150); } },
 });
-setTimeout(wakeAgent, 6000);
+setTimeout(() => { if (!booted) wakeAgent(); }, 20000);
 function setLive(on) {
   if (on === live) return;
   live = on; document.documentElement.classList.toggle("live", on);
