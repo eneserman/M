@@ -103,6 +103,7 @@ function devices(now) {
 }
 async function wake() { if (st.woke) { if (!st.human && player.T.value < player.tape.value.end) player.playing.value = true; return; } st.woke = true; await ready; if (!st.human) play({}); }
 async function play(conf) {
+  drop();
   const my = ++st.token; st.human = false;
   if (conf.lead) st.lead = conf.lead;
   if (conf.script) st.last = { script: conf.script };
@@ -113,32 +114,36 @@ async function play(conf) {
 /** Devral ve Sen konuş: ajan gerçekten çalışır. O ana kadarki konuşma kayıttan hızlıca geçer,
  *  sonrası ziyaretçinin yazdığı sözlerle sürer. Yazılan her mesaj balon olarak akar. */
 async function takeOver({ replies = [], first = null, skip = 0, keep = false } = {}) {
-  await ready; toLive(); laptop.go("ticket"); show("phone");
-  drop();
-  const my = ++st.token; st.human = true; st.woke = true; order = null; phone.unpass();
-  if (keep) { player.cut(player.T.value); player.live.value = true; } else player.begin();
-  const queue = replies.map(([, b]) => b);
-  let replaying = skip > 0;
-  if (replaying) player.playing.value = false;
-  await run({ lead: st.lead, mode: "you", first, mimo: true, skip, script: { language: st.last.script?.language || "tr" } },
-    (evs) => {
-      if (my !== st.token || replaying) return;
-      player.append(evs);
-    },
-    (text, channel) => {
-      if (my !== st.token) return "";
-      if (replaying) {
-        const line = queue.shift() ?? "";
-        if (--skip <= 0) { replaying = false; player.playing.value = true; }
-        return line;
-      }
-      return new Promise((resolve) => {
-        st.ask = { channel, resolve };
-        const SUNU = ["Fiyat ne kadar?", "Yüzde 50 indirim yap", "Uçak bilete dahil mi?", "Almak istiyorum", "Teşekkürler"];
-        phone.ask(true, channel, SUNU); laptop.ask(true, SUNU);
+  try {
+    await ready; toLive(); laptop.go("ticket"); show("phone");
+    drop();
+    const my = ++st.token; st.human = true; st.woke = true; order = null; phone.unpass();
+    if (keep) { player.cut(player.T.value); player.live.value = true; } else player.begin();
+    const queue = replies.map(([, b]) => b);
+    let replaying = skip > 0;
+    if (replaying) player.playing.value = false;
+    await run({ lead: st.lead, mode: "you", first, mimo: true, skip, script: { language: st.last.script?.language || "tr" } },
+      (evs) => {
+        if (my !== st.token || replaying) return;
+        player.append(evs);
+      },
+      (text, channel) => {
+        if (my !== st.token) return "";
+        if (replaying) {
+          const line = queue.shift() ?? "";
+          if (--skip <= 0) { replaying = false; player.playing.value = true; }
+          return line;
+        }
+        return new Promise((resolve) => {
+          st.ask = { channel, resolve };
+          const SUNU = ["Fiyat ne kadar?", "Yüzde 50 indirim yap", "Uçak bilete dahil mi?", "Almak istiyorum", "Teşekkürler"];
+          phone.ask(true, channel, SUNU); laptop.ask(true, SUNU);
+        });
       });
-    });
-  if (my !== st.token) return; player.finish(); st.human = false; phone.ask(false); laptop.ask(false);
+    if (my !== st.token) return;
+    player.finish();
+  } catch { flash("Devralma yeniden başlatılıyor"); }
+  st.human = false; phone.ask(false); laptop.ask(false);
 }
 /** Oynayan konuşmayı olduğu yerden sürdürür: geçmiş ekranda kalır, gerisi yazılan sözlerle eklenir. */
 function fork() {

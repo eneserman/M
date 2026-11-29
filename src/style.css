@@ -82,7 +82,7 @@ html.live #ui > header { opacity: 0; pointer-events: none; transition: opacity .
 .threadfoot { flex: none; display: grid; gap: calc(var(--u) * 1.2); padding: calc(var(--u) * 1.6) calc(var(--u) * 2) calc(var(--u) * 1.8); border-top: 1px solid #1c1b1910; background: #fff; }
 .threadfoot .r { display: flex; align-items: center; gap: calc(var(--u) * 1.4); }
 .threadfoot input { flex: 1; min-width: 0; height: calc(var(--u) * 3.8); padding: 0 calc(var(--u) * 1.8); border-radius: 99px; background: #f1eee9; font-size: calc(var(--u) * 1.55); outline: none; }
-.threadfoot button { flex: none; width: calc(var(--u) * 3.8); height: calc(var(--u) * 3.8); border-radius: 50%; background: var(--ink); color: #fff; display: grid; place-items: center; } .threadfoot button svg { width: 48%; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+.threadfoot .r button { flex: none; width: calc(var(--u) * 3.8); height: calc(var(--u) * 3.8); border-radius: 50%; background: var(--ink); color: #fff; display: grid; place-items: center; } .threadfoot .r button svg { width: 48%; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
 .sug { display: flex; gap: calc(var(--u) * 1.2); overflow-x: auto; scrollbar-width: none; } .sug::-webkit-scrollbar { display: none; }
 .sug button { flex: none; background: #fff; border-radius: 99px; padding: calc(var(--u) * 1.3) calc(var(--u) * 2.2); font-size: calc(var(--u) * 1.45); box-shadow: 0 0 0 1px #1c1b191f; white-space: nowrap; }
 .type .sug { display: flex; gap: calc(var(--u) * 1.6); overflow: auto; scrollbar-width: none; padding-bottom: calc(var(--u) * 2.2); }
@@ -91,7 +91,7 @@ html.live #ui > header { opacity: 0; pointer-events: none; transition: opacity .
 .type { position: absolute; left: 0; right: 0; bottom: 0; padding: 3% 4% 9%; z-index: 3; animation: up .5s var(--ease); background: linear-gradient(transparent, #ffffffd9 34%); }
 .type .r { display: flex; align-items: center; gap: calc(var(--u) * 2); background: #fff; border-radius: 99px; box-shadow: 0 0 0 1px #1c1b1924, 0 6px 24px #2a221814; padding: calc(var(--u) * 1.2); }
 .type input { flex: 1; min-width: 0; padding: 0 calc(var(--u) * 4); height: calc(var(--u) * 9.6); font-size: calc(var(--u) * 4.5); outline: none; }
-.type button { flex: none; width: calc(var(--u) * 9.6); height: calc(var(--u) * 9.6); border-radius: 50%; background: var(--ink); color: #fff; display: grid; place-items: center; }
+.type .r button { flex: none; width: calc(var(--u) * 9.6); height: calc(var(--u) * 9.6); border-radius: 50%; background: var(--ink); color: #fff; display: grid; place-items: center; }
 .type svg { width: 55%; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
 .typing .msgs, .typing .list { padding-bottom: 16%; }
 .vw.people { padding: calc(var(--v) * 4) calc(var(--u) * 7); } .people ul { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: calc(var(--v) * 1.6) calc(var(--u) * 3); height: 100%; align-content: space-evenly; } .people button { text-align: left; width: 100%; } .people b { display: block; font-weight: 480; font-size: calc(var(--u) * 2.15); letter-spacing: -0.035em; line-height: 1.15; } .people span { color: var(--soft); font-size: calc(var(--u) * 1.4); } .people button:hover b, .people .on b { background: var(--foil); -webkit-background-clip: text; background-clip: text; color: transparent; }
